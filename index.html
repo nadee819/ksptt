@@ -1,0 +1,1697 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <title>Kananke Siri Parakumba MMV - Management System</title>
+    <link rel="manifest" href="manifest.json">
+    <script>
+        if ('serviceWorker' in navigator) {
+            navigator.serviceWorker.register('sw.js');
+        }
+    </script>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+        @media print { 
+            .no-print { display: none !important; } 
+            .print-area { display: block !important; width: 100% !important; } 
+            body { background: white; padding: 0; font-size: 12pt !important; }
+            .page-break { page-break-after: always; border: none; }
+            table { font-size: 12pt !important; }
+            td, th { font-size: 12pt !important; }
+        }
+        .tab-content { display: none; }
+        .active { display: block; }
+        .cell-box { position: relative; min-height: 90px; transition: all 0.2s; background-color: white; }
+        .cell-missing-teacher { background-color: #ff3333 !important; border: 3px solid #cc0000 !important; }
+        .cell-missing-teacher select { color: white !important; font-weight: bold; }
+        .cell-missing-teacher option { color: black !important; }
+        .occupied-text { color: #2563eb; font-weight: bold; background-color: #f0f7ff; }
+        .btn-delete { color: #ef4444; font-weight: bold; cursor: pointer; padding: 0 5px; }
+        .option-divider { border-top: 1px dashed #cbd5e1; margin: 4px 0; padding-top: 4px; }
+    </style>
+</head>
+<body class="bg-slate-100 min-h-screen">
+
+<div class="max-w-[1300px] mx-auto py-6 px-4 no-print">
+    <div class="bg-emerald-900 text-white p-6 rounded-t-xl shadow-lg border-b-4 border-yellow-500 text-center">
+        <h1 id="mainTitle" class="text-3xl font-bold uppercase">School Management System</h1>
+        <p id="mainCensus" class="text-emerald-300 text-sm mt-1 italic"></p>
+        <div class="flex gap-2 justify-center mt-4 flex-wrap">
+            <button onclick="showTab('db')" class="bg-emerald-800 px-4 py-2 rounded hover:bg-emerald-700 transition">1. Teachers & Subjects</button>
+            <button onclick="showTab('editor')" class="bg-emerald-800 px-4 py-2 rounded hover:bg-emerald-700 transition">2. Editor (Schedule)</button>
+            <button onclick="showTab('stats')" class="bg-emerald-800 px-4 py-2 rounded hover:bg-emerald-700 transition">3. Analytics & Workload</button>
+            <button onclick="showTab('print')" class="bg-yellow-500 text-emerald-900 font-bold px-4 py-2 rounded transition">4. Print Center</button>
+            <button onclick="showTab('relief')" class="bg-red-600 text-white font-bold px-4 py-2 rounded hover:bg-red-700 transition shadow-lg">5. Relief Center</button>
+        </div>
+    </div>
+
+    <div id="db" class="tab-content active bg-white p-6 shadow rounded-b-xl">
+        <div class="col-span-full bg-yellow-50 border-2 border-yellow-200 p-4 rounded-lg mb-6 flex justify-between items-center">
+            <div>
+                <h3 class="font-bold text-emerald-900 italic">Data Management (Backup)</h3>
+                <p class="text-xs text-gray-600">Download your data before editing code or changing computers.</p>
+            </div>
+            <div class="flex gap-2">
+                <button onclick="exportData()" class="bg-blue-600 text-white px-4 py-2 rounded text-sm font-bold shadow hover:bg-blue-700">Download Backup</button>
+                <input type="file" id="importFile" class="hidden" onchange="importData(event)">
+                <button onclick="document.getElementById('importFile').click()" class="bg-orange-600 text-white px-4 py-2 rounded text-sm font-bold shadow hover:bg-orange-700">Upload Backup</button>
+            </div>
+        </div>
+
+        <div class="grid grid-cols-1 md:grid-cols-3 gap-8 mb-8">
+            <div class="border p-5 rounded-lg bg-slate-50 md:col-span-1">
+                <h2 class="font-bold text-lg mb-4 text-emerald-900">School Profile</h2>
+                <div class="space-y-3">
+                    <div><label class="text-[10px] font-bold text-gray-400 uppercase">School Name</label>
+                    <input id="schName" type="text" onchange="updateSchoolInfo('name', this.value)" class="border p-2 w-full rounded shadow-sm text-sm"></div>
+                    <div><label class="text-[10px] font-bold text-gray-400 uppercase">Census ID / Sensor ID</label>
+                    <input id="schCensus" type="text" onchange="updateSchoolInfo('censusId', this.value)" class="border p-2 w-full rounded shadow-sm text-sm"></div>
+                    <div><label class="text-[10px] font-bold text-gray-400 uppercase">Address</label>
+                    <input id="schAddr" type="text" onchange="updateSchoolInfo('address', this.value)" class="border p-2 w-full rounded shadow-sm text-sm"></div>
+                    <div><label class="text-[10px] font-bold text-gray-400 uppercase">Contact Number</label>
+                    <input id="schCont" type="text" onchange="updateSchoolInfo('contact', this.value)" class="border p-2 w-full rounded shadow-sm text-sm"></div>
+                    <div><label class="text-[10px] font-bold text-gray-400 uppercase">Website Name</label>
+                    <input id="schWeb" type="text" onchange="updateSchoolInfo('website', this.value)" class="border p-2 w-full rounded shadow-sm text-sm"></div>
+                </div>
+            </div>
+
+            <div class="border p-5 rounded-lg bg-slate-50 md:col-span-1">
+                <h2 class="font-bold text-lg mb-4 text-emerald-900">Manage Subjects</h2>
+                <div class="flex gap-2 mb-4">
+                    <input id="subInp" type="text" placeholder="Subject Name" class="border p-2 flex-1 rounded shadow-sm">
+                    <button onclick="addItem('subjects', 'subInp')" class="bg-emerald-600 text-white px-6 rounded font-bold">Add</button>
+                </div>
+                <div id="subList" class="flex flex-wrap gap-2"></div>
+            </div>
+
+            <div class="border p-5 rounded-lg bg-slate-50">
+                <h2 class="font-bold text-lg mb-4 text-emerald-900">Manage Teachers</h2>
+                <div class="grid grid-cols-2 gap-2 mb-3">
+                    <input id="teaName" type="text" placeholder="Teacher Name" class="border p-2 rounded shadow-sm">
+                    <input id="teaPhone" type="text" placeholder="Phone (947...)" class="border p-2 rounded shadow-sm">
+                </div>
+                <div class="mb-3">
+                    <input id="teaQualification" type="text" placeholder="Educational Qualification (e.g., B.Sc., M.Ed.)" class="border p-2 w-full rounded shadow-sm">
+                </div>
+                <p class="text-xs font-bold text-gray-500 mb-2 uppercase">Can teach these subjects:</p>
+                <div id="teaSubList" class="grid grid-cols-2 gap-2 text-sm mb-4 p-3 bg-white border rounded h-32 overflow-y-auto"></div>
+                <button onclick="addTeacher()" class="w-full bg-emerald-600 text-white py-2 rounded font-bold">Register Teacher</button>
+                <div id="teaList" class="mt-4 space-y-2 max-h-64 overflow-y-auto"></div>
+            </div>
+        </div>
+    </div>
+
+    <div id="editor" class="tab-content bg-white p-6 shadow rounded-b-xl">
+        <div class="flex flex-col lg:flex-row gap-6">
+            <div class="flex-1">
+                <div class="flex gap-6 mb-6 bg-emerald-50 p-4 rounded-lg border border-emerald-100">
+                    <div><b>Grade:</b> <select id="grade" onchange="refreshGrid()" class="border p-1 rounded">
+                        <script>for(let i=6; i<=13; i++) document.write(`<option>${i}</option>`);</script>
+                    </select></div>
+                    <div><b>Class:</b> <select id="sec" onchange="refreshGrid()" class="border p-1 rounded">
+                        <option>A</option><option>B</option><option>C</option><option>D</option>
+                    </select></div>
+                </div>
+                <div id="gridContainer" class="overflow-x-auto"></div>
+            </div>
+            <div class="w-full lg:w-72 space-y-6 no-print">
+                <div class="bg-slate-50 p-4 rounded-lg border border-slate-200">
+                    <h3 class="font-bold text-emerald-900 mb-3 border-b pb-1 flex justify-between">
+                        <span>Class Periods</span>
+                        <span id="totalClassPeriods" class="text-xs bg-emerald-200 px-1 rounded">0</span>
+                    </h3>
+                    <div id="editorClassStats" class="text-xs space-y-1 max-h-60 overflow-y-auto"></div>
+                </div>
+                <div class="bg-slate-50 p-4 rounded-lg border border-slate-200">
+                    <h3 class="font-bold text-blue-900 mb-3 border-b pb-1">Teacher Workload</h3>
+                    <div id="editorTeacherStats" class="text-xs space-y-1 h-96 overflow-y-auto"></div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div id="stats" class="tab-content bg-white p-6 shadow rounded-b-xl">
+        <div class="flex justify-between items-center mb-6 border-b pb-2">
+            <h2 class="text-2xl font-bold text-emerald-900">Period Count Analysis</h2>
+            <button onclick="printTeacherWorkload()" class="bg-blue-600 text-white px-6 py-2 rounded font-bold shadow hover:bg-blue-700">
+                Print Teacher Workload Report
+            </button>
+        </div>
+        
+        <div id="globalStatsSummary" class="grid grid-cols-1 md:grid-cols-3 gap-4 mb-8"></div>
+
+        <div class="grid grid-cols-1 md:grid-cols-2 gap-8">
+            <div class="bg-slate-50 p-4 rounded-lg border">
+                <div class="flex justify-between items-center mb-4">
+                    <h3 class="font-bold text-lg text-emerald-800">Subject Counts (By Class)</h3>
+                    <div class="flex gap-2">
+                        <select id="statGrade" onchange="renderStats()" class="border p-1 rounded text-sm">
+                            <script>for(let i=6; i<=13; i++) document.write(`<option>${i}</option>`);</script>
+                        </select>
+                        <select id="statSec" onchange="renderStats()" class="border p-1 rounded text-sm">
+                            <option>A</option><option>B</option><option>C</option><option>D</option>
+                        </select>
+                    </div>
+                </div>
+                <div id="classStatsArea" class="bg-white rounded border overflow-hidden"></div>
+            </div>
+
+            <div class="bg-slate-50 p-4 rounded-lg border">
+                <h3 class="font-bold text-lg text-emerald-800 mb-4">Teacher Workload (Total Periods)</h3>
+                <div id="teacherStatsArea" class="bg-white rounded border overflow-hidden"></div>
+            </div>
+        </div>
+    </div>
+
+    <div id="print" class="tab-content bg-white p-8 shadow rounded-b-xl">
+        <div class="mb-6 p-4 bg-blue-50 border border-blue-200 rounded-lg">
+            <label class="block font-bold text-blue-900 mb-2">Print Font Size Adjustment:</label>
+            <div class="flex items-center gap-4">
+                <input type="range" id="printFontSize" min="6" max="14" value="10" class="flex-1" oninput="updateFontSizeDisplay(this.value)">
+                <span id="fontSizeDisplay" class="font-bold text-lg text-blue-900 w-16 text-center">10pt</span>
+                <button onclick="resetFontSize()" class="bg-blue-600 text-white px-4 py-1 rounded text-sm hover:bg-blue-700">Reset</button>
+            </div>
+            <p class="text-xs text-blue-700 mt-2">Adjust font size for all printouts (affects tables and content)</p>
+        </div>
+        <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-5 gap-4">
+            <button onclick="preparePrint('class')" class="border p-4 rounded-xl bg-slate-50 hover:bg-emerald-50 font-bold shadow-sm text-sm">Print Current Class</button>
+            <div class="border p-4 rounded-xl bg-slate-50 shadow-sm flex flex-col justify-center">
+                <select id="teaPrintSel" class="w-full border p-2 mb-2 rounded text-xs"></select>
+                <button onclick="preparePrint('teacher')" class="w-full bg-blue-600 text-white p-2 rounded font-bold text-xs">Print Teacher Timetable</button>
+            </div>
+            <button onclick="preparePrint('school')", class="border p-4 rounded-xl bg-slate-800 text-white font-bold shadow-sm text-sm">Print All Classes</button>
+            <button onclick="preparePrint('master')" class="border p-4 rounded-xl bg-emerald-600 text-white font-bold shadow-sm text-sm">Print Master (Teachers)</button>
+            <button onclick="preparePrint('master_a3')" class="border p-4 rounded-xl bg-purple-600 text-white font-bold shadow-sm text-sm">Print Master A3 (Parallel)</button>
+            <button onclick="preparePrint('school_master')" class="border p-4 rounded-xl bg-orange-600 text-white font-bold shadow-sm text-sm">Print Master (School)</button>
+            <button onclick="preparePrint('school_master_a3')" class="border p-4 rounded-xl bg-pink-600 text-white font-bold shadow-sm text-sm">Print School Master A3 (Parallel)</button>
+        </div>
+    </div>
+
+    <div id="relief" class="tab-content bg-white p-6 shadow rounded-b-xl">
+        <h2 class="text-2xl font-bold text-emerald-900 mb-4 border-b pb-2 italic">Teacher Relief Management</h2>
+        <div class="mb-6 p-4 bg-red-50 border border-red-200 rounded-lg">
+            <div class="flex flex-wrap gap-4 items-end mb-4">
+                <div class="flex-1 min-w-[250px]">
+                    <label class="block font-bold mb-2 text-red-800">Select Absent Teacher:</label>
+                    <div class="flex gap-2">
+                        <select id="absentTeacherSelect" class="flex-1 border-2 border-red-300 p-2 rounded shadow-sm">
+                            <option value="">-- Select Teacher --</option>
+                        </select>
+                        <button onclick="addAbsentTeacher()" class="bg-red-600 text-white px-4 py-2 rounded font-bold hover:bg-red-700">Add</button>
+                    </div>
+                </div>
+                <div class="flex gap-2">
+                    <button onclick="copyReliefSummary()" class="bg-emerald-100 text-emerald-800 px-4 py-2 rounded text-sm font-bold shadow-sm hover:bg-emerald-200">
+                        Copy Relief Summary (WA)
+                    </button>
+                    <button onclick="eraseReliefData()" class="bg-slate-200 text-slate-700 px-4 py-2 rounded text-sm font-bold shadow-sm hover:bg-slate-300">
+                        Erase All Relief
+                    </button>
+                    <button onclick="printReliefSheet()" class="bg-blue-600 text-white px-6 py-2.5 rounded font-bold hover:bg-blue-700 shadow-lg">
+                        Print Today's Relief Sheet
+                    </button>
+                </div>
+            </div>
+            <div id="absentList" class="flex flex-wrap gap-2"></div>
+        </div>
+        <div id="reliefWorkArea" class="space-y-4"></div>
+    </div>
+
+    <div class="mt-8 mb-4 text-center text-[10px] text-emerald-800 opacity-60 no-print">
+        <p>© 2026 | System Developed by: <b>W.P. Nadeeka</b> | <a href="tel:0773594701" class="underline">0773594701</a></p>
+    </div>
+</div>
+
+<div id="previewOverlay" class="fixed inset-0 bg-gray-900 bg-opacity-90 z-50 hidden overflow-y-auto p-4 no-print">
+    <div class="max-w-5xl mx-auto bg-white p-8 rounded shadow-2xl">
+        <div class="flex justify-between mb-6 border-b pb-4">
+            <h2 class="text-xl font-bold">Print Preview</h2>
+            <div class="flex gap-4">
+                <button onclick="window.print()" class="bg-emerald-600 text-white px-6 py-2 rounded font-bold">Confirm Print</button>
+                <button onclick="closePreview()" class="bg-red-500 text-white px-6 py-2 rounded">Close</button>
+            </div>
+        </div>
+        <div id="previewArea"></div>
+    </div>
+</div>
+
+<div id="printOutput" class="print-area hidden"></div>
+
+<div id="editTeacherModal" class="fixed inset-0 bg-gray-900 bg-opacity-75 z-50 hidden overflow-y-auto p-4 no-print">
+    <div class="max-w-2xl mx-auto bg-white p-6 rounded-lg shadow-2xl mt-10">
+        <div class="flex justify-between items-center mb-4 border-b pb-3">
+            <h2 class="text-xl font-bold text-emerald-900">Edit Teacher Information</h2>
+            <button onclick="closeEditModal()" class="text-red-500 text-2xl font-bold hover:text-red-700">&times;</button>
+        </div>
+        <div class="space-y-4">
+            <div>
+                <label class="block text-sm font-bold text-gray-700 mb-1">Teacher Name</label>
+                <input id="editTeaName" type="text" class="border p-2 w-full rounded shadow-sm" readonly disabled>
+            </div>
+            <div class="grid grid-cols-2 gap-3">
+                <div>
+                    <label class="block text-sm font-bold text-gray-700 mb-1">Phone Number</label>
+                    <input id="editTeaPhone" type="text" placeholder="Phone (947...)" class="border p-2 w-full rounded shadow-sm">
+                </div>
+                <div>
+                    <label class="block text-sm font-bold text-gray-700 mb-1">Educational Qualification</label>
+                    <input id="editTeaQualification" type="text" placeholder="e.g., B.Sc., M.Ed." class="border p-2 w-full rounded shadow-sm">
+                </div>
+            </div>
+            <div>
+                <label class="block text-sm font-bold text-gray-700 mb-1">Other Activities</label>
+                <textarea id="editTeaActivities" placeholder="e.g., Sports Coordinator, Library In-charge, etc." class="border p-2 w-full rounded shadow-sm h-20" rows="3"></textarea>
+            </div>
+            <div>
+                <label class="block text-sm font-bold text-gray-700 mb-2">Can teach these subjects:</label>
+                <div id="editTeaSubList" class="grid grid-cols-2 gap-2 text-sm p-3 bg-slate-50 border rounded max-h-48 overflow-y-auto"></div>
+            </div>
+            <div class="flex gap-3 justify-end pt-4 border-t">
+                <button onclick="closeEditModal()" class="bg-gray-400 text-white px-6 py-2 rounded font-bold hover:bg-gray-500">Cancel</button>
+                <button onclick="saveTeacherEdit()" class="bg-emerald-600 text-white px-6 py-2 rounded font-bold hover:bg-emerald-700">Save Changes</button>
+            </div>
+        </div>
+    </div>
+</div>
+
+<script>
+    // Initial Data & Setup (Logic same as your original)
+    const initialSubjects = ["Maths","Science","Sinhala","Buddhism","History","English","Geography","Dancing","PTS","Arts","Music","Tamil","Health","Agriculture","Civic","Accounting","BusinessStudies","Economics","Drama","Buddhist Civilization","Political Science","Logic","Media Studies","Commerce","ICT","Guidance","Entrepreneur","Library","Sinhala Lit","Home Science"];
+    const initialTeachers = [
+        {name: "G.H.A. Mallika", subs: ["English"], qualification: "B.A."}, {name: "V.T.O. Vithana", subs: ["Science"], qualification: "B.Sc."},
+        {name: "W.H. M. Sanathani Piyathunga", subs: ["Civic", "Political Science"], qualification: "B.A."}, {name: "R.K. Sunethra", subs: ["Sinhala"], qualification: "B.A."},
+        {name: "J.Y.K. Weeraman", subs: ["Economics"], qualification: "B.Com."}, {name: "G.K.G. Punchihewa", subs: ["Dancing"], qualification: "Diploma"},
+        {name: "I.K.Malmala Arachchi", subs: ["English"], qualification: "B.A."}, {name: "N.P. Godevithana", subs: ["Music"], qualification: "Diploma"},
+        {name: "W.M.M. Iroshani", subs: ["PTS", "Agriculture"], qualification: "B.Sc."}, {name: "M.K. Nanayakkara", subs: ["Arts"], qualification: "B.A."},
+        {name: "K.A.O.Apeksha", subs: ["Commerce"], qualification: "B.Com."}, {name: "H.H.D.L. Kanchana", subs: ["Arts"], qualification: "B.A."},
+        {name: "T.shahana", subs: ["Tamil"], qualification: "B.A."}, {name: "W.G.C. Udayanga", subs: ["ICT"], qualification: "B.Sc.(IT)"},
+        {name: "G.M. Shamali Anuruddhika", subs: ["English"], qualification: "B.A."}, {name: "K.M.S.Mallika", subs: ["Civic", "BusinessStudies"], qualification: "B.Com."},
+        {name: "P.V.N. Shashikamali", subs: ["Buddhism", "Tamil"], qualification: "B.A."}, {name: "T.G.N.P. Siriwardana", subs: ["Health"], qualification: "B.Sc."},
+        {name: "P.L. Ganeshi Gayanika", subs: ["Maths"], qualification: "B.Sc."}, {name: "M.G.M.B. Edirisinghe", subs: ["Science"], qualification: "B.Sc."},
+        {name: "P.N. Lakmali", subs: ["History", "Geography"], qualification: "B.A."}, {name: "H.G.N. Malsha", subs: ["ICT"], qualification: "B.Sc.(IT)"},
+        {name: "W.A.D. Sampath", subs: ["Accounting", "Economics"], qualification: "B.Com."}, {name: "N.A.D.A.Sewwandi", subs: ["Drama"], qualification: "B.A."},
+        {name: "P.G.Y. Jayasanki", subs: ["Maths"], qualification: "B.Sc."}, {name: "M.G.M. Udari", subs: ["Sinhala"], qualification: "B.A."},
+        {name: "R.A.K.M. Alwis", subs: ["Civic", "Guidance", "Entrepreneur"], qualification: "M.B.A."}, {name: "W.M.P.C. Nilmini", subs: ["Civic", "Library"], qualification: "B.A."},
+        {name: "W.D.B. Yapa", subs: ["Sinhala", "Sinhala Lit"], qualification: "B.A."}, {name: "D. D. T Abesekara", subs: ["Drama", "Media Studies"], qualification: "B.A."},
+        {name: "H. G .C. K. Bandara", subs: ["Dancing"], qualification: "Diploma"}, {name: "A.H.A. PRADEEPA", subs: ["PTS", "Home Science"], qualification: "B.Sc."},
+        {name: "Rev.M. Uditha", subs: ["Sinhala", "Buddhism", "Buddhist Civilization"], qualification: "B.A."}, {name: "W.P. Nadeeka", subs: ["ICT"], qualification: "B.Sc.(Eng)"}
+    ];
+
+    let db = JSON.parse(localStorage.getItem('kp_v6_db')) || { 
+        subjects: initialSubjects, 
+        teachers: initialTeachers,
+        school: {
+            name: "Kananke Siri Parakumba MMV",
+            censusId: "03456",
+            address: "Kananke, Sri Lanka",
+            contact: "0412222222",
+            website: "www.kanankemmv.lk"
+        },
+        reliefData: {}
+    };
+    
+    // Ensure reliefData exists
+    if(!db.reliefData) db.reliefData = {};
+    const todayKey = new Date().toISOString().split('T')[0];
+    if(!db.reliefData[todayKey]) db.reliefData[todayKey] = { absent: [], assignments: {} };
+    
+    // Ensure school object exists for older versions
+    if(!db.school) db.school = { name: "Kananke Siri Parakumba MMV", censusId: "", address: "", contact: "", website: "" };
+
+    // Demo data to populate analytics if empty
+    const demoData = {
+        "6-A-1-0": [{s: "Maths", t: "P.L. Ganeshi Gayanika"}],
+        "6-A-2-0": [{s: "Science", t: "V.T.O. Vithana"}],
+        "6-A-3-0": [{s: "Sinhala", t: "R.K. Sunethra"}],
+        "6-A-4-0": [{s: "English", t: "G.H.A. Mallika"}],
+        "6-A-5-0": [{s: "History", t: "P.N. Lakmali"}],
+        "6-A-6-0": [{s: "Buddhism", t: "P.V.N. Shashikamali"}],
+        "6-A-1-1": [{s: "Science", t: "V.T.O. Vithana"}],
+        "6-A-2-1": [{s: "Maths", t: "P.L. Ganeshi Gayanika"}],
+        "6-A-3-1": [{s: "English", t: "G.H.A. Mallika"}],
+        "6-B-1-0": [{s: "ICT", t: "W.G.C. Udayanga"}],
+        "7-A-1-2": [{s: "Dancing", t: "G.K.G. Punchihewa"}]
+    };
+
+    let schedule = JSON.parse(localStorage.getItem('kp_v6_data')) || demoData;
+    
+    function getTodayKey() { return new Date().toISOString().split('T')[0]; }
+
+    function save() { 
+        localStorage.setItem('kp_v6_db', JSON.stringify(db)); 
+        localStorage.setItem('kp_v6_data', JSON.stringify(schedule)); 
+    }
+
+    function showTab(id) {
+        document.querySelectorAll('.tab-content').forEach(t => t.classList.remove('active'));
+        document.getElementById(id).classList.add('active');
+        if(id === 'editor') refreshGrid();
+        if(id === 'stats') renderStats();
+        if(id === 'relief') renderReliefCenter();
+        renderDB();
+    }
+
+    // --- NEW ANALYTICS LOGIC ---
+    function renderStats() {
+        const grade = document.getElementById('statGrade').value;
+        const sec = document.getElementById('statSec').value;
+        
+        // 1. Calculate Subjects for specific class
+        let classSubjectCounts = {};
+        for (let key in schedule) {
+            if (key.startsWith(`${grade}-${sec}-`)) {
+                let entries = Array.isArray(schedule[key]) ? schedule[key] : [schedule[key]];
+                entries.forEach(ent => {
+                    if (ent.s) classSubjectCounts[ent.s] = (classSubjectCounts[ent.s] || 0) + 1;
+                });
+            }
+        }
+
+        // 2. Calculate Teacher Workloads & Global Stats
+        let teacherWorkload = {};
+        let teacherBusySlots = {}; // Track unique (day-period) per teacher
+        let totalGlobalPeriods = 0;
+        let activeClasses = new Set();
+        
+        db.teachers.forEach(t => {
+            teacherWorkload[t.name] = 0;
+            teacherBusySlots[t.name] = new Set();
+        });
+
+        // Helper to find existing teacher entry (normalized)
+        const findTeacherKey = (name) => {
+            const normalize = (n) => n.trim().toLowerCase().replace(/\./g, '').replace(/\s+/g, ' ');
+            const target = normalize(name);
+            return Object.keys(teacherWorkload).find(k => normalize(k) === target) || name;
+        };
+
+        for (let key in schedule) {
+            let parts = key.split('-'); // [grade, sec, period, day]
+            let slotKey = `${parts[2]}-${parts[3]}`; 
+            
+            let entries = Array.isArray(schedule[key]) ? schedule[key] : [schedule[key]];
+            let hasPeriod = false;
+            entries.forEach(ent => {
+                if (ent.t) {
+                    const tKey = findTeacherKey(ent.t);
+                    if (teacherBusySlots[tKey]) teacherBusySlots[tKey].add(slotKey);
+                }
+                if (ent.s) {
+                    totalGlobalPeriods++;
+                    hasPeriod = true;
+                }
+            });
+            if (hasPeriod) {
+                activeClasses.add(`${parts[0]}-${parts[1]}`);
+            }
+        }
+
+        // Finalize workload count
+        db.teachers.forEach(t => {
+            teacherWorkload[t.name] = teacherBusySlots[t.name].size;
+        });
+
+        // Render Global Summary
+        document.getElementById('globalStatsSummary').innerHTML = `
+            <div class="bg-emerald-50 border border-emerald-100 p-4 rounded-lg shadow-sm">
+                <div class="text-xs text-emerald-600 font-bold uppercase">Total School Periods</div>
+                <div class="text-3xl font-black text-emerald-900">${totalGlobalPeriods}</div>
+            </div>
+            <div class="bg-blue-50 border border-blue-100 p-4 rounded-lg shadow-sm">
+                <div class="text-xs text-blue-600 font-bold uppercase">Active Classes</div>
+                <div class="text-3xl font-black text-blue-900">${activeClasses.size}</div>
+            </div>
+            <div class="bg-orange-50 border border-orange-100 p-4 rounded-lg shadow-sm">
+                <div class="text-xs text-orange-600 font-bold uppercase">Avg Periods/Class</div>
+                <div class="text-3xl font-black text-orange-900">${activeClasses.size ? (totalGlobalPeriods / activeClasses.size).toFixed(1) : 0}</div>
+            </div>
+        `;
+
+        // Render Class Table
+        let classHtml = `<table class="w-full text-sm text-left">
+            <thead class="bg-emerald-100 text-emerald-900 font-bold">
+                <tr><th class="p-3">Subject</th><th class="p-3">Periods/Week</th></tr>
+            </thead><tbody>`;
+        const sortedSubs = Object.keys(classSubjectCounts).sort();
+        if(sortedSubs.length === 0) {
+            classHtml += `<tr><td colspan="2" class="p-4 text-center text-gray-400 italic">No data found for Grade ${grade}-${sec}</td></tr>`;
+        } else {
+            let totalC = 0;
+            sortedSubs.forEach(s => {
+                totalC += classSubjectCounts[s];
+                classHtml += `<tr class="border-t"><td class="p-3">${s}</td><td class="p-3 font-bold text-emerald-700">${classSubjectCounts[s]}</td></tr>`;
+            });
+            classHtml += `<tr class="bg-emerald-50 font-bold border-t-2 border-emerald-200"><td class="p-3 uppercase text-xs">Total Periods</td><td class="p-3 text-emerald-900">${totalC}</td></tr>`;
+        }
+        classHtml += `</tbody></table>`;
+        document.getElementById('classStatsArea').innerHTML = classHtml;
+
+        // Render Teacher Table
+        let teacherHtml = `<table class="w-full text-sm text-left">
+            <thead class="bg-blue-100 text-blue-900 font-bold">
+                <tr><th class="p-3">Teacher</th><th class="p-3">Total Periods</th></tr>
+            </thead><tbody>`;
+        const sortedTeachers = Object.keys(teacherWorkload).sort((a,b) => teacherWorkload[b] - teacherWorkload[a]);
+        const activeTeachers = sortedTeachers.filter(t => teacherWorkload[t] > 0);
+        
+        if(activeTeachers.length === 0) {
+            teacherHtml += `<tr><td colspan="2" class="p-4 text-center text-gray-400 italic">No teacher workload assigned yet</td></tr>`;
+        } else {
+            activeTeachers.forEach(t => {
+                teacherHtml += `<tr class="border-t ${teacherWorkload[t] > 30 ? 'bg-red-50' : ''}">
+                    <td class="p-3">${t}</td>
+                    <td class="p-3 font-bold text-blue-700">${teacherWorkload[t]}</td>
+                </tr>`;
+            });
+        }
+        teacherHtml += `</tbody></table>`;
+        document.getElementById('teacherStatsArea').innerHTML = teacherHtml;
+    }
+
+    // --- RE-USE YOUR EXISTING FUNCTIONS ---
+    // (Backup, DB Management, Grid, Relief, Print functions remain the same as your code)
+    // I am including them in the block below to ensure the script is fully functional.
+
+    function exportData() {
+        const data = { db, schedule, exportedAt: new Date().toLocaleString() };
+        const blob = new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = `Kananke_Backup_${new Date().toISOString().slice(0,10)}.json`;
+        a.click();
+    }
+
+    function importData(event) {
+        const file = event.target.files[0];
+        if(!file) return;
+        const reader = new FileReader();
+        reader.onload = function(e) {
+            try {
+                const imported = JSON.parse(e.target.result);
+                if(imported.db && imported.schedule) {
+                    db = imported.db; schedule = imported.schedule;
+                    save(); renderDB(); location.reload();
+                }
+            } catch(err) { alert("Invalid file format."); }
+        };
+        reader.readAsText(file);
+    }
+
+    function addItem(type, inpId) {
+        const val = document.getElementById(inpId).value;
+        if(val) { db[type].push(val); save(); renderDB(); document.getElementById(inpId).value = ''; }
+    }
+
+    function addTeacher() {
+        const nameInp = document.getElementById('teaName');
+        const phoneInp = document.getElementById('teaPhone');
+        const qualInp = document.getElementById('teaQualification');
+        const name = nameInp.value.trim();
+        const phone = phoneInp.value.trim();
+        const qualification = qualInp.value.trim();
+        const selected = Array.from(document.querySelectorAll('.tea-sub:checked')).map(c => c.value);
+        
+        if (!name) { alert("Please enter a teacher name."); return; }
+        if (selected.length === 0) { alert("Please select at least one subject."); return; }
+        
+        db.teachers.push({ name, phone, qualification: qualification || "", activities: "", subs: selected });
+        save(); renderDB(); nameInp.value = ''; phoneInp.value = ''; qualInp.value = '';
+    }
+
+    let editingTeacherIndex = -1;
+
+    function editTeacher(index) {
+        editingTeacherIndex = index;
+        const teacher = db.teachers[index];
+        
+        document.getElementById('editTeaName').value = teacher.name;
+        document.getElementById('editTeaPhone').value = teacher.phone || '';
+        document.getElementById('editTeaQualification').value = teacher.qualification || '';
+        document.getElementById('editTeaActivities').value = teacher.activities || '';
+        
+        // Populate subjects checkboxes
+        const subListHtml = db.subjects.map(s => {
+            const checked = teacher.subs.includes(s) ? 'checked' : '';
+            return `<label class="flex items-center gap-1"><input type="checkbox" class="edit-tea-sub" value="${s}" ${checked}> ${s}</label>`;
+        }).join('');
+        document.getElementById('editTeaSubList').innerHTML = subListHtml;
+        
+        document.getElementById('editTeacherModal').classList.remove('hidden');
+    }
+
+    function closeEditModal() {
+        document.getElementById('editTeacherModal').classList.add('hidden');
+        editingTeacherIndex = -1;
+    }
+
+    function saveTeacherEdit() {
+        if (editingTeacherIndex === -1) return;
+        
+        const teacher = db.teachers[editingTeacherIndex];
+        teacher.phone = document.getElementById('editTeaPhone').value.trim();
+        teacher.qualification = document.getElementById('editTeaQualification').value.trim();
+        teacher.activities = document.getElementById('editTeaActivities').value.trim();
+        teacher.subs = Array.from(document.querySelectorAll('.edit-tea-sub:checked')).map(c => c.value);
+        
+        if (teacher.subs.length === 0) {
+            alert("Please select at least one subject.");
+            return;
+        }
+        
+        save();
+        renderDB();
+        closeEditModal();
+        alert("Teacher information updated successfully!");
+    }
+
+    function removeSubject(i) { db.subjects.splice(i, 1); save(); renderDB(); }
+    function removeTeacher(i) { db.teachers.splice(i, 1); save(); renderDB(); }
+
+    function updateSchoolInfo(field, val) {
+        db.school[field] = val;
+        save();
+        renderDB();
+    }
+
+    function renderDB() {
+        // Update Branding
+        document.getElementById('mainTitle').innerText = db.school.name || "School Management System";
+        document.getElementById('mainCensus').innerText = db.school.censusId ? `ID: ${db.school.censusId}` : "";
+        document.title = db.school.name || "School Management System";
+        
+        // Update Form Fields
+        document.getElementById('schName').value = db.school.name || "";
+        document.getElementById('schCensus').value = db.school.censusId || "";
+        document.getElementById('schAddr').value = db.school.address || "";
+        document.getElementById('schCont').value = db.school.contact || "";
+        document.getElementById('schWeb').value = db.school.website || "";
+
+        document.getElementById('subList').innerHTML = db.subjects.map((s,i) => `<span class="bg-white border px-2 py-1 rounded text-sm flex items-center gap-1">${s} <span onclick="removeSubject(${i})" class="btn-delete">×</span></span>`).join('');
+        document.getElementById('teaSubList').innerHTML = db.subjects.map(s => `<label class="flex items-center gap-1"><input type="checkbox" class="tea-sub" value="${s}"> ${s}</label>`).join('');
+        document.getElementById('teaList').innerHTML = db.teachers.map((t,i) => `<div class="text-xs p-2 border rounded bg-white flex justify-between items-center">
+            <div>
+                <b>${t.name}</b> 
+                ${t.phone ? `<span class="text-emerald-600 ml-2">${t.phone}</span>` : ''} 
+                ${t.qualification ? `<span class="text-purple-600 ml-2">[${t.qualification}]</span>` : ''}
+                <br><span class="text-gray-400">${t.subs.join(', ')}</span>
+                ${t.activities ? `<br><span class="text-orange-600 text-[10px]">Activities: ${t.activities}</span>` : ''}
+            </div>
+            <div class="flex gap-1">
+                <button onclick="editTeacher(${i})" class="text-blue-600 font-bold px-2 hover:bg-blue-50 rounded">✎</button>
+                <button onclick="removeTeacher(${i})" class="text-red-500 font-bold px-2 hover:bg-red-50 rounded">×</button>
+            </div>
+        </div>`).join('');
+        document.getElementById('teaPrintSel').innerHTML = db.teachers.sort((a,b)=>a.name.localeCompare(b.name)).map(t => `<option>${t.name}</option>`).join('');
+        
+        const absentSelect = document.getElementById('absentTeacherSelect');
+        if(absentSelect) {
+            const currentVal = absentSelect.value;
+            absentSelect.innerHTML = '<option value="">-- Select Teacher --</option>' + db.teachers.sort((a,b)=>a.name.localeCompare(b.name)).map(t => `<option value="${t.name}" ${t.name==currentVal?'selected':''}>${t.name}</option>`).join('');
+        }
+    }
+
+    function getTeacherStatus(name, p, d) {
+        const tKey = getTodayKey();
+        const dailyRelief = db.reliefData[tKey] || { absent: [], assignments: {} };
+        
+        if (dailyRelief.absent.includes(name)) return { type: 'absent' };
+        
+        // Check regular schedule
+        for(let key in schedule) {
+            let entries = Array.isArray(schedule[key]) ? schedule[key] : [schedule[key]];
+            for(let entry of entries) {
+                if(entry.t === name) {
+                    let parts = key.split('-');
+                    if(parts[2] == p && parts[3] == d) return { type: 'occupied', info: `${parts[0]}${parts[1]}` };
+                }
+            }
+        }
+
+        // Check virtual occupancy (assigned as relief elsewhere in same period today)
+        const todayIdx = new Date().getDay() - 1;
+        if (d == todayIdx) {
+            for (let assignmentKey in dailyRelief.assignments) {
+                if (assignmentKey.startsWith(`${p}-`) && dailyRelief.assignments[assignmentKey] === name) {
+                    let parts = assignmentKey.split('-');
+                    return { type: 'virtually-busy', info: `${parts[1]}${parts[2]}` };
+                }
+            }
+        }
+        
+        return { type: 'free' };
+    }
+
+    function addAbsentTeacher() {
+        const sel = document.getElementById('absentTeacherSelect');
+        const name = sel.value;
+        const tKey = getTodayKey();
+        if (name && !db.reliefData[tKey].absent.includes(name)) {
+            db.reliefData[tKey].absent.push(name);
+            save();
+            renderReliefCenter();
+        }
+        sel.value = '';
+    }
+
+    function removeAbsentTeacher(name) {
+        const tKey = getTodayKey();
+        db.reliefData[tKey].absent = db.reliefData[tKey].absent.filter(t => t !== name);
+        // Also remove any assignments they had
+        for (let key in db.reliefData[tKey].assignments) {
+             // We don't necessarily want to remove assignments IF they were covering someone else, 
+             // but if they are absent, they can't cover.
+             if (db.reliefData[tKey].assignments[key] === name) {
+                 delete db.reliefData[tKey].assignments[key];
+             }
+        }
+        save();
+        renderReliefCenter();
+    }
+
+    function renderReliefCenter() {
+        const tKey = getTodayKey();
+        const dailyRelief = db.reliefData[tKey];
+        const listArea = document.getElementById('absentList');
+        if (listArea) {
+            listArea.innerHTML = dailyRelief.absent.map(t => `
+                <span class="bg-red-100 text-red-800 border border-red-200 px-3 py-1 rounded-full text-sm font-bold flex items-center gap-2">
+                    ${t} <button onclick="removeAbsentTeacher('${t}')" class="hover:text-red-600">×</button>
+                </span>
+            `).join('');
+        }
+        loadReliefSchedule();
+    }
+
+    function toggleReliefButtons(select, period, classKey) {
+        const btnContainer = select.closest('.w-full').querySelector('.relief-msg-btns');
+        const reliefName = select.value;
+        const tKey = getTodayKey();
+        const assignmentKey = `${period}-${classKey}`;
+
+        if (reliefName) {
+            db.reliefData[tKey].assignments[assignmentKey] = reliefName;
+            btnContainer.classList.remove('opacity-0', 'pointer-events-none');
+        } else {
+            delete db.reliefData[tKey].assignments[assignmentKey];
+            btnContainer.classList.add('opacity-0', 'pointer-events-none');
+        }
+        save();
+        // Refresh the list to update "BUSY" status for other rows in same period
+        loadReliefSchedule();
+    }
+
+    function sendReliefMsg(type, btn) {
+        const card = btn.closest('.relief-card');
+        const absentName = card.getAttribute('data-absent');
+        const prd = card.querySelector('.p-label').innerText;
+        const cls = card.querySelector('.c-info').innerText;
+        const sub = card.querySelector('.s-info').innerText;
+        const reliefName = card.querySelector('.relief-select').value;
+        
+        const teacher = db.teachers.find(t => t.name === reliefName);
+        if (!teacher || !teacher.phone) {
+            alert("This teacher doesn't have a phone number registered. Please add it in 'Teachers & Subjects' tab.");
+            return;
+        }
+
+        const msg = `Hello ${reliefName}, you have been assigned a RELIEF PERIOD today:
+- Period: ${prd}
+- Class: ${cls}
+- Subject: ${sub}
+- Covering for: ${absentName}
+(Kananke Siri Parakumba MMV)`;
+
+        let cleanPhone = teacher.phone.replace(/\+/g, '').replace(/\s+/g, '');
+        if (cleanPhone.startsWith('0')) cleanPhone = '94' + cleanPhone.substring(1);
+        if (cleanPhone.length === 9) cleanPhone = '94' + cleanPhone;
+        
+        if (type === 'sms') {
+            window.open(`sms:${cleanPhone}?body=${encodeURIComponent(msg)}`);
+        } else {
+            window.open(`https://wa.me/${cleanPhone}?text=${encodeURIComponent(msg)}`);
+        }
+    }
+
+    function loadReliefSchedule() {
+        const area = document.getElementById('reliefWorkArea');
+        const tKey = getTodayKey();
+        const dailyRelief = db.reliefData[tKey];
+
+        if (dailyRelief.absent.length === 0) { 
+            area.innerHTML = "<div class='p-10 text-center border-2 border-dashed rounded text-gray-400'>Add absent teachers above.</div>"; 
+            return; 
+        }
+
+        let html = `<div class="grid grid-cols-1 gap-3">`;
+        let today = new Date().getDay() - 1;
+        if (today < 0 || today > 4) today = 0;
+
+        dailyRelief.absent.forEach(absentName => {
+            html += `<div class="mt-4 first:mt-0"><h3 class="font-bold text-red-700 border-b border-red-100 mb-2">Relief for ${absentName}</h3>`;
+            let teacherPeriods = false;
+            
+            for (let p = 1; p <= 8; p++) {
+                for (let key in schedule) {
+                    let [g, s, prd, d] = key.split('-');
+                    if (prd == p && d == today) {
+                        let entries = Array.isArray(schedule[key]) ? schedule[key] : [schedule[key]];
+                        entries.forEach((ent) => {
+                            if (ent.t === absentName) {
+                                teacherPeriods = true;
+                                const assignmentKey = `${p}-${key}`;
+                                const currentAssigned = dailyRelief.assignments[assignmentKey] || "";
+
+                                html += `<div class="relief-card border-l-4 border-red-500 p-4 rounded bg-white flex flex-wrap justify-between items-center shadow-sm mb-2" data-absent="${absentName}">
+                                    <div class="w-full md:w-1/4">
+                                        <span class="p-label bg-red-700 text-white px-2 py-1 rounded text-xs font-bold uppercase">Period ${p}</span>
+                                        <div class="c-info mt-1 font-bold text-lg">Grade ${g}-${s}</div>
+                                        <div class="s-info text-sm text-gray-500 italic">${ent.s}</div>
+                                    </div>
+                                    <div class="w-full md:w-2/3 mt-2 md:mt-0 flex flex-col gap-2">
+                                        <div>
+                                            <label class="text-xs font-bold text-gray-400 uppercase">Assign Relief:</label>
+                                            <select class="relief-select w-full border p-2 rounded mt-1 shadow-sm bg-slate-50" onchange="toggleReliefButtons(this, ${p}, '${key}')">
+                                                <option value="">-- Choose Relief Teacher --</option>
+                                                ${db.teachers.map(t => {
+                                                    const res = getTeacherStatus(t.name, p, today);
+                                                    const isBusy = res.type === 'occupied';
+                                                    const isAbsent = res.type === 'absent';
+                                                    const isVirtuallyBusy = res.type === 'virtually-busy';
+                                                                                    
+                                                    let label = t.name;
+                                                    let css = "text-green-700 font-bold";
+                                                    if(isAbsent) { label += " (ABSENT)"; css = "text-red-700 opacity-50"; }
+                                                    else if(isBusy) { label += ` (BUSY in ${res.info})`; css = "text-red-500"; }
+                                                    else if(isVirtuallyBusy && currentAssigned !== t.name) { label += ` (busy WITH RELIEF in ${res.info})`; css = "text-orange-600"; }
+                                    
+                                                    return `<option value="${t.name}" class="${css}" ${isAbsent ? 'disabled' : ''} ${currentAssigned === t.name ? 'selected' : ''}>
+                                                        ${label}
+                                                    </option>`;
+                                                }).join('')}
+                                            </select>
+                                        </div>
+                                        <div class="flex gap-2 justify-end ${currentAssigned ? '' : 'opacity-0 pointer-events-none'} relief-msg-btns transition-opacity">
+                                            <button onclick="sendReliefMsg('sms', this)" class="bg-blue-100 text-blue-700 px-3 py-1 rounded text-xs font-bold flex items-center gap-1 hover:bg-blue-200">
+                                                <span>SMS</span>
+                                            </button>
+                                            <button onclick="sendReliefMsg('wa', this)" class="bg-emerald-100 text-emerald-700 px-3 py-1 rounded text-xs font-bold flex items-center gap-1 hover:bg-emerald-200">
+                                                <span>WhatsApp</span>
+                                            </button>
+                                        </div>
+                                    </div>
+                                </div>`;
+                            }
+                        });
+                    }
+                }
+            }
+            if (!teacherPeriods) html += `<div class="text-xs text-gray-400 italic p-2">No periods found for today.</div>`;
+            html += `</div>`;
+        });
+        
+        area.innerHTML = html + "</div>";
+    }
+
+    function eraseReliefData() {
+        if (confirm("Are you sure you want to erase all absent teachers and relief assignments for today? This cannot be undone.")) {
+            const tKey = getTodayKey();
+            db.reliefData[tKey] = { absent: [], assignments: {} };
+            save();
+            renderReliefCenter();
+            alert("All relief data for today has been erased.");
+        }
+    }
+
+    function copyReliefSummary() {
+        const tKey = getTodayKey();
+        const dailyRelief = db.reliefData[tKey];
+        if (!dailyRelief.assignments || Object.keys(dailyRelief.assignments).length === 0) { 
+            alert("No relief assignments found."); 
+            return; 
+        }
+        
+        let todayStr = new Date().toLocaleDateString();
+        let summary = `*RELIEF ASSIGNMENTS - ${todayStr}*\n\n`;
+        let assignedCount = 0;
+
+        for (let assignmentKey in dailyRelief.assignments) {
+            const reliefName = dailyRelief.assignments[assignmentKey];
+            const [p, g, s, prd, d] = assignmentKey.split('-');
+            const classInfo = `Grade ${g}-${s}`;
+            
+            const scheduleKey = `${g}-${s}-${prd}-${d}`;
+            const entries = Array.isArray(schedule[scheduleKey]) ? schedule[scheduleKey] : [schedule[scheduleKey]];
+            let sub = "";
+            let absent = "";
+            
+            entries.forEach(ent => {
+                if (dailyRelief.absent.includes(ent.t)) {
+                    sub = ent.s;
+                    absent = ent.t;
+                }
+            });
+
+            if (reliefName) {
+                summary += `📍 *Period ${p}* | ${classInfo} | ${sub}\n   Relief: *${reliefName}* (for ${absent})\n\n`;
+                assignedCount++;
+            }
+        }
+
+        if (assignedCount === 0) {
+            alert("No relief teachers assigned yet. Please select relief teachers before copying.");
+            return;
+        }
+
+        navigator.clipboard.writeText(summary).then(() => {
+            alert("Relief summary copied to clipboard! You can now paste it into WhatsApp.");
+        }).catch(err => {
+            console.error('Could not copy text: ', err);
+            alert("Failed to copy. Please try again.");
+        });
+    }
+
+    function printReliefSheet() {
+        const tKey = getTodayKey();
+        const dailyRelief = db.reliefData[tKey];
+        if(dailyRelief.absent.length === 0) { alert("Please add absent teachers!"); return; }
+        const cards = document.querySelectorAll('.relief-card');
+        if(cards.length === 0) { alert("No classes to print."); return; }
+        
+        let today = new Date().getDay() - 1; if (today < 0 || today > 4) today = 0;
+        const days = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday"];
+        const dateStr = new Date().toLocaleDateString();
+        
+        let tableRows = "";
+        cards.forEach(card => {
+            const absent = card.getAttribute('data-absent');
+            const prd = card.querySelector('.p-label').innerText;
+            const cls = card.querySelector('.c-info').innerText;
+            const sub = card.querySelector('.s-info').innerText;
+            const rel = card.querySelector('.relief-select').value || "........................";
+            tableRows += `<tr class="h-14">
+                <td class="border border-black p-2 font-bold">${prd}</td>
+                <td class="border border-black p-2">${cls}</td>
+                <td class="border border-black p-2">${sub}</td>
+                <td class="border border-black p-2 italic">${absent}</td>
+                <td class="border border-black p-2 font-bold">${rel}</td>
+                <td class="border border-black p-2"></td>
+            </tr>`;
+        });
+
+        const printHtml = `
+            <div class="text-center mb-8">
+                <h1 class="text-2xl font-bold uppercase underline">${db.school.name}</h1>
+                <p class="text-xs font-bold mt-1">${db.school.address} | ${db.school.contact}</p>
+                <h2 class="text-lg font-bold mt-2">Daily Relief Assignment Sheet</h2>
+                <div class="flex justify-between mt-4 px-2 text-sm">
+                    <span><b>Absent:</b> ${dailyRelief.absent.join(', ')}</span>
+                    <span><b>Date:</b> ${days[today]}, ${dateStr}</span>
+                </div>
+            </div>
+            <table class="w-full border-collapse border border-black text-center text-[12px]">
+                <thead>
+                    <tr class="bg-gray-100">
+                        <th class="border border-black p-2 w-16">Period</th>
+                        <th class="border border-black p-2 w-20">Class</th>
+                        <th class="border border-black p-2">Subject</th>
+                        <th class="border border-black p-2">Absent Teacher</th>
+                        <th class="border border-black p-2">Relief Teacher</th>
+                        <th class="border border-black p-2 w-24">Signature</th>
+                    </tr>
+                </thead>
+                <tbody>${tableRows}</tbody>
+            </table>
+            <div class="mt-16 flex justify-between px-4 italic text-sm">
+                <p>Prepared By: ...........................</p>
+                <p>Principal: ...........................</p>
+            </div>`;
+        
+        document.getElementById('previewArea').innerHTML = printHtml;
+        document.getElementById('printOutput').innerHTML = printHtml;
+        document.getElementById('previewOverlay').classList.remove('hidden');
+    }
+
+    function refreshGrid() {
+        const g = document.getElementById('grade').value, s = document.getElementById('sec').value;
+        
+        // Calculate counts for dropdowns
+        let classSubjectCounts = {};
+        for (let key in schedule) {
+            if (key.startsWith(`${g}-${s}-`)) {
+                let entries = Array.isArray(schedule[key]) ? schedule[key] : [schedule[key]];
+                entries.forEach(ent => {
+                    if (ent.s) classSubjectCounts[ent.s] = (classSubjectCounts[ent.s] || 0) + 1;
+                });
+            }
+        }
+
+        const subjectsWithTeachers = new Set();
+        db.teachers.forEach(t => t.subs.forEach(sub => subjectsWithTeachers.add(sub)));
+
+        let html = `<table class="w-full border-collapse border border-slate-300 text-[11px]"><tr class="bg-emerald-800 text-white"><th class="p-2 border w-12">Prd</th><th>Mon</th><th>Tue</th><th>Wed</th><th>Thu</th><th>Fri</th></tr>`;
+        for(let p=1; p<=8; p++) {
+            html += `<tr><td class="border p-2 font-bold bg-slate-50 text-center">${p}</td>`;
+            for(let d=0; d<5; d++) {
+                const key = `${g}-${s}-${p}-${d}`;
+                let entries = schedule[key] || [{ s: "", t: "" }];
+                if(!Array.isArray(entries)) entries = [entries];
+                
+                // Highlight cells where a subject is chosen but no teacher is assigned
+                const isMissingTeacher = entries.some(ent => ent.s && ent.s.trim() !== "" && (!ent.t || ent.t.trim() === ""));
+                const cellClass = isMissingTeacher ? "cell-missing-teacher shadow-lg" : "bg-white";
+
+                html += `<td class="border p-1 min-w-[160px] cell-box ${cellClass}">`;
+                entries.forEach((ent, idx) => {
+                    html += `<div class="${idx > 0 ? 'option-divider' : ''}">
+                        <select onchange="updateCell('${key}', ${idx}, 's', this.value)" class="w-full font-bold bg-transparent">
+                            <option value="">--Subject--</option>
+                            ${[...db.subjects]
+                                .filter(sub => subjectsWithTeachers.has(sub) || classSubjectCounts[sub] > 0 || ent.s === sub)
+                                .sort()
+                                .map(sub => `<option value="${sub}" ${ent.s==sub?'selected':''}>${sub} (${classSubjectCounts[sub] || 0})</option>`)
+                                .join('')}
+                        </select>
+                        <select onchange="updateCell('${key}', ${idx}, 't', this.value)" class="w-full bg-transparent">
+                            <option value="">--Teacher--</option>
+                            ${db.teachers.filter(t => !ent.s || t.subs.includes(ent.s)).map(t => {
+                                const res = getTeacherStatus(t.name, p, d);
+                                const status = res.type;
+                                let label = t.name;
+                                let css = "";
+                                if (status === 'occupied') { 
+                                    label += ` (Busy in ${res.info})`; 
+                                    css = "occupied-text"; 
+                                } else if (status === 'virtually-busy') { 
+                                    label += ` (busy WITH RELIEF in ${res.info})`; 
+                                    css = "text-orange-600 font-bold"; 
+                                } else if (status === 'absent') {
+                                    label += " (Absent)";
+                                    css = "text-red-400";
+                                }
+                                return `<option value="${t.name}" ${ent.t==t.name?'selected':''} class="${css}">${label}</option>`;
+                            }).join('')}
+                        </select></div>`;
+                });
+                html += `<div class="flex gap-1 mt-1 border-t pt-1 no-print"><button onclick="addOption('${key}')" class="text-[9px] bg-emerald-100 px-1 rounded text-emerald-700">+ Option</button><button onclick="clearCell('${key}')" class="text-[9px] bg-red-50 px-1 rounded text-red-700">Clear</button></div></td>`;
+            }
+            html += `</tr>`;
+        }
+        document.getElementById('gridContainer').innerHTML = html + `</table>`;
+        updateEditorStats();
+    }
+
+    function updateEditorStats() {
+        const grade = document.getElementById('grade').value;
+        const sec = document.getElementById('sec').value;
+        
+        let classSubjectCounts = {};
+        let totalPeriods = 0;
+        for (let key in schedule) {
+            if (key.startsWith(`${grade}-${sec}-`)) {
+                let entries = Array.isArray(schedule[key]) ? schedule[key] : [schedule[key]];
+                entries.forEach(ent => {
+                    if (ent.s) {
+                        classSubjectCounts[ent.s] = (classSubjectCounts[ent.s] || 0) + 1;
+                        totalPeriods++;
+                    }
+                });
+            }
+        }
+
+        let teacherWorkload = {};
+        let teacherBusySlots = {};
+        db.teachers.forEach(t => {
+            teacherWorkload[t.name] = 0;
+            teacherBusySlots[t.name] = new Set();
+        });
+        
+        // Helper to find existing teacher entry (normalized)
+        const findTeacherKey = (name) => {
+            const normalize = (n) => n.trim().toLowerCase().replace(/\./g, '').replace(/\s+/g, ' ');
+            const target = normalize(name);
+            return Object.keys(teacherWorkload).find(k => normalize(k) === target) || name;
+        };
+
+        for (let key in schedule) {
+            let parts = key.split('-'); // [grade, sec, period, day]
+            let slotKey = `${parts[2]}-${parts[3]}`;
+
+            let entries = Array.isArray(schedule[key]) ? schedule[key] : [schedule[key]];
+            entries.forEach(ent => {
+                if (ent.t) {
+                    const tKey = findTeacherKey(ent.t);
+                    if (teacherBusySlots[tKey]) teacherBusySlots[tKey].add(slotKey);
+                }
+            });
+        }
+
+        // Finalize workload count
+        db.teachers.forEach(t => {
+            teacherWorkload[t.name] = teacherBusySlots[t.name].size;
+        });
+
+        let classHtml = Object.keys(classSubjectCounts).sort().map(s => {
+            const count = classSubjectCounts[s];
+            return `<div class="flex justify-between border-b py-1">
+                <span>${s}</span>
+                <span class="font-bold text-emerald-700">${count}</span>
+            </div>`;
+        }).join('') || '<div class="text-gray-400 italic text-center p-2">No subjects assigned yet</div>';
+        
+        document.getElementById('editorClassStats').innerHTML = classHtml;
+        document.getElementById('totalClassPeriods').innerText = totalPeriods;
+
+        let teacherHtml = db.teachers.sort((a,b) => teacherWorkload[b.name] - teacherWorkload[a.name]).map(t => 
+            `<div class="flex justify-between border-b py-1 ${teacherWorkload[t.name] > 30 ? 'text-red-600 font-bold' : ''}">
+                <span class="truncate pr-2">${t.name}</span>
+                <span class="font-bold text-blue-700">${teacherWorkload[t.name]}</span>
+            </div>`
+        ).join('');
+        document.getElementById('editorTeacherStats').innerHTML = teacherHtml;
+    }
+
+    function updateCell(key, idx, field, val) {
+        if(!schedule[key]) schedule[key] = [{s:"", t:""}];
+        schedule[key][idx][field] = val;
+        save(); 
+        refreshGrid();
+    }
+
+    function addOption(key) {
+        if(!schedule[key]) schedule[key] = [{s:"", t:""}];
+        schedule[key].push({s:"", t:""});
+        save(); refreshGrid();
+    }
+
+    function clearCell(key) { delete schedule[key]; save(); refreshGrid(); }
+
+    function preparePrint(type) {
+        let content = ""; const header = `<div class="text-center mb-6"><h1 class="text-2xl font-bold uppercase">${db.school.name}</h1><p class="text-xs">${db.school.address} | ${db.school.contact}</p><p class="text-sm">Time Table - 2026</p></div>`;
+        if(type === 'class') {
+            content = header + formatTable(document.getElementById('grade').value, document.getElementById('sec').value);
+        } else if(type === 'teacher') {
+            const name = document.getElementById('teaPrintSel').value;
+            content = header + `<div class="mb-2"><b>Teacher: ${name}</b></div>` + formatTeacherTable(name);
+        } else if(type === 'school') {
+            [6,7,8,9,10,11,12,13].forEach(g => { ['A','B','C','D'].forEach(s => { content += `<div class="page-break mb-10">` + header + formatTable(g, s) + `</div>`; }); });
+        } else if(type === 'master') {
+            content = header + formatMasterTable();
+        } else if(type === 'master_a3') {
+            content = header + formatMasterTableA3();
+        } else if(type === 'school_master') {
+            content = header + formatSchoolMasterTable();
+        } else if(type === 'school_master_a3') {
+            content = header + formatSchoolMasterTableA3();
+        }
+        document.getElementById('previewArea').innerHTML = content;
+        document.getElementById('printOutput').innerHTML = content;
+        document.getElementById('previewOverlay').classList.remove('hidden');
+    }
+
+    function formatTable(g, s) {
+        const fontSize = parseInt(document.getElementById('printFontSize')?.value || 10);
+        let h = `<style>@media print { body { font-size: ${fontSize}pt; } }</style><div class="mb-2" style="font-size: ${fontSize+2}px;"><b>Grade: ${g}-${s}</b></div><table class="w-full border-collapse border border-black text-center" style="font-size: ${fontSize}px;"><tr class="bg-gray-100"><th>Prd</th><th>Mon</th><th>Tue</th><th>Wed</th><th>Thu</th><th>Fri</th></tr>`;
+        for(let p=1; p<=8; p++) {
+            h += `<tr class="h-14"><td class="border font-bold">${p}</td>`;
+            for(let d=0; d<5; d++) {
+                let ent = schedule[`${g}-${s}-${p}-${d}`] || [];
+                if(!Array.isArray(ent)) ent = [ent];
+                let content = ent.filter(e => e.s).map(e => `<b>${e.s}</b><br>${e.t}`).join('<hr class="my-1 border-gray-300">');
+                h += `<td class="border p-1 leading-tight">${content || '-'}</td>`;
+            }
+            h += `</tr>`;
+        }
+        return h + `</table>`;
+    }
+
+    function formatTeacherTable(name) {
+        const fontSize = parseInt(document.getElementById('printFontSize')?.value || 10);
+        let h = `<style>@media print { body { font-size: ${fontSize}pt; } }</style><table class="w-full border-collapse border border-black text-center" style="font-size: ${fontSize}px;"><tr class="bg-gray-100"><th>Prd</th><th>Mon</th><th>Tue</th><th>Wed</th><th>Thu</th><th>Fri</th></tr>`;
+        for(let p=1; p<=8; p++) {
+            h += `<tr class="h-12"><td class="border font-bold">${p}</td>`;
+            for(let d=0; d<5; d++) {
+                let found = [];
+                for(let k in schedule) {
+                    let entries = Array.isArray(schedule[k]) ? schedule[k] : [schedule[k]];
+                    entries.forEach(e => {
+                        if(e.t === name) {
+                            let parts = k.split('-');
+                            if(parts[2] == p && parts[3] == d) found.push(`${e.s} (${parts[0]}-${parts[1]})`);
+                        }
+                    });
+                }
+                h += `<td class="border p-1">${found.join('<br>') || '-'}</td>`;
+            }
+            h += `</tr>`;
+        }
+        return h + `</table>`;
+    }
+
+    function formatMasterTable() {
+        let days = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday"];
+        let html = "";
+        
+        const fontSize = parseInt(document.getElementById('printFontSize')?.value || 10);
+        const baseFontSize = fontSize;
+        const smallFontSize = Math.max(fontSize - 2, 8);
+        
+        // Add styling for compact view
+        html += `<style>
+            @media print { body { font-size: ${baseFontSize}pt; } }
+            .master-table { font-size: ${smallFontSize}px; }
+            .master-table td, .master-table th { padding: 3px 2px; line-height: 1.2; }
+            .class-label { font-weight: bold; font-size: ${smallFontSize-1}px; }
+            .subject-label { font-size: ${smallFontSize-2}px; color: #555; }
+        </style>`;
+        
+        days.forEach((day, dIdx) => {
+            html += `<div class="page-break mb-10">
+                <h2 class="text-xl font-bold mb-2">${day} - Master Teacher Schedule</h2>
+                <table class="master-table w-full border-collapse border border-black">
+                    <thead><tr class="bg-gray-200">
+                        <th class="border border-black p-1 w-32">Teacher</th>
+                        ${[1,2,3,4,5,6,7,8].map(p => `<th class="border border-black p-1">P${p}</th>`).join('')}
+                    </tr></thead><tbody>`;
+            
+            db.teachers.sort((a,b) => a.name.localeCompare(b.name)).forEach(t => {
+                html += `<tr><td class="border border-black p-1 font-bold bg-gray-50" style="font-size: 9px;">${t.name}</td>`;
+                for(let p=1; p<=8; p++) {
+                    let assignments = [];
+                    for(let key in schedule) {
+                        let [g, s, prd, dayIdx] = key.split('-');
+                        if(prd == p && dayIdx == dIdx) {
+                            let entries = Array.isArray(schedule[key]) ? schedule[key] : [schedule[key]];
+                            entries.forEach(ent => {
+                                if(ent.t === t.name) {
+                                    assignments.push(`<div class="class-label">${g}-${s}</div><div class="subject-label">${ent.s}</div>`);
+                                }
+                            });
+                        }
+                    }
+                    html += `<td class="border border-black p-1 text-center" style="vertical-align: top;">${assignments.join('<hr style="margin:2px 0; border-color:#ddd;">') || '-'}</td>`;
+                }
+                html += `</tr>`;
+            });
+            html += `</tbody></table>`;
+            
+            // Add summary footer showing all teachers and their total periods for this day
+            html += `<div class="mt-4 text-xs">
+                <h3 class="font-bold mb-2">Teacher Summary - ${day}</h3>
+                <div class="grid grid-cols-2 gap-x-4 gap-y-1">`;
+            
+            let teacherDayStats = {};
+            db.teachers.forEach(t => teacherDayStats[t.name] = 0);
+            
+            for(let key in schedule) {
+                let [g, s, prd, dayIdx] = key.split('-');
+                if(dayIdx == dIdx) {
+                    let entries = Array.isArray(schedule[key]) ? schedule[key] : [schedule[key]];
+                    entries.forEach(ent => {
+                        if(ent.t && teacherDayStats.hasOwnProperty(ent.t)) {
+                            teacherDayStats[ent.t]++;
+                        }
+                    });
+                }
+            }
+            
+            db.teachers.sort((a,b) => a.name.localeCompare(b.name)).forEach(t => {
+                const count = teacherDayStats[t.name] || 0;
+                html += `<div class="flex justify-between border-b pb-1">
+                    <span>${t.name}</span>
+                    <span class="font-bold ${count > 0 ? 'text-emerald-700' : 'text-gray-400'}">${count} periods</span>
+                </div>`;
+            });
+            
+            html += `</div></div></div>`;
+        });
+        
+        return html;
+    }
+
+    function formatMasterTableA3() {
+        let days = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday"];
+        
+        const fontSize = parseInt(document.getElementById('printFontSize')?.value || 10);
+        const baseFontSize = Math.max(fontSize - 4, 6);
+        const smallFontSize = Math.max(fontSize - 5, 5);
+        const headerFontSize = Math.max(fontSize - 3, 7);
+        
+        // A3 Landscape styling for single table with all days
+        let html = `<style>
+            @page { size: A3 landscape; margin: 8mm; }
+            @media print {
+                body { font-size: ${baseFontSize}pt; }
+                .master-unified-table { width: 100%; }
+            }
+            .master-unified-table { 
+                font-size: ${baseFontSize}px; 
+                width: 100%; 
+                border-collapse: collapse;
+                table-layout: fixed;
+            }
+            .master-unified-table th { 
+                background-color: #059669; 
+                color: white;
+                border: 1px solid black; 
+                padding: 3px 2px;
+                font-size: ${headerFontSize}px;
+                text-align: center;
+                font-weight: bold;
+            }
+            .master-unified-table td { 
+                border: 1px solid black; 
+                padding: 2px 1px;
+                text-align: center;
+                vertical-align: top;
+                font-size: ${smallFontSize}px;
+                line-height: 1.1;
+            }
+            .teacher-name-col { 
+                font-weight: bold; 
+                background-color: #f0fdf4; 
+                font-size: ${baseFontSize}px;
+                text-align: left;
+                padding-left: 4px;
+                width: 120px;
+            }
+            .day-group-header {
+                background-color: #10b981 !important;
+                font-size: ${headerFontSize+1}px;
+            }
+            .period-header {
+                background-color: #059669 !important;
+                font-size: ${baseFontSize}px;
+            }
+            .class-info { 
+                font-weight: bold; 
+                font-size: ${smallFontSize}px; 
+                color: #059669;
+            }
+            .subject-info { 
+                font-size: ${smallFontSize-1}px; 
+                color: #666; 
+            }
+        </style>`;
+        
+        html += `<table class="master-unified-table">
+            <thead>
+                <tr>
+                    <th rowspan="2" class="teacher-name-col">Teacher Name</th>`;
+        
+        // Day headers (colspan 8 for each day)
+        days.forEach(day => {
+            html += `<th colspan="8" class="day-group-header">${day}</th>`;
+        });
+        
+        html += `</tr><tr>`;
+        
+        // Period headers for each day
+        days.forEach(() => {
+            for(let p=1; p<=8; p++) {
+                html += `<th class="period-header">P${p}</th>`;
+            }
+        });
+        
+        html += `</tr></thead><tbody>`;
+        
+        // Teacher rows
+        db.teachers.sort((a,b) => a.name.localeCompare(b.name)).forEach(t => {
+            // Shorten teacher name if too long
+            let shortName = t.name;
+            if(shortName.length > 22) {
+                let parts = shortName.split(' ');
+                if(parts.length > 2) {
+                    shortName = parts[0].substring(0, 1) + '. ' + parts.slice(1).join(' ');
+                }
+                if(shortName.length > 22) {
+                    shortName = shortName.substring(0, 20) + '...';
+                }
+            }
+            
+            html += `<tr><td class="teacher-name-col" title="${t.name}">${shortName}</td>`;
+            
+            // For each day, show all 8 periods
+            days.forEach((day, dIdx) => {
+                for(let p=1; p<=8; p++) {
+                    let assignments = [];
+                    for(let key in schedule) {
+                        let [g, s, prd, dayIdx] = key.split('-');
+                        if(prd == p && dayIdx == dIdx) {
+                            let entries = Array.isArray(schedule[key]) ? schedule[key] : [schedule[key]];
+                            entries.forEach(ent => {
+                                if(ent.t === t.name) {
+                                    assignments.push(`<div class="class-info">${g}${s}</div><div class="subject-info">${ent.s.substring(0, 6)}</div>`);
+                                }
+                            });
+                        }
+                    }
+                    html += `<td>${assignments.join('<br>') || '-'}</td>`;
+                }
+            });
+            
+            html += `</tr>`;
+        });
+        
+        html += `</tbody></table>`;
+        
+        // Add compact teacher summary
+        html += `<div style="margin-top: 8px; padding: 6px; border: 2px solid #059669; border-radius: 4px;">
+            <h3 style="font-size: 10px; font-weight: bold; text-align: center; margin-bottom: 4px; color: #059669;">Complete Teacher List (${db.teachers.length} Teachers)</h3>
+            <div style="display: grid; grid-template-columns: repeat(5, 1fr); gap: 3px; font-size: 6px;">`;
+        
+        db.teachers.sort((a,b) => a.name.localeCompare(b.name)).forEach((t, idx) => {
+            html += `<div style="padding: 2px; border-bottom: 1px solid #e5e7eb;">
+                <span style="font-weight: bold; color: #059669;">${idx + 1}.</span> ${t.name}
+            </div>`;
+        });
+        
+        html += `</div></div>`;
+        
+        return html;
+    }
+
+    function formatSchoolMasterTable() {
+        const days = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday"];
+        const grades = [6,7,8,9,10,11,12,13];
+        const sections = ['A','B','C','D'];
+        
+        let html = `<style>
+            .master-school-table { border-collapse: collapse; width: 100%; table-layout: fixed; }
+            .master-school-table th, .master-school-table td { border: 1px solid black; padding: 2px; text-align: center; overflow: hidden; }
+            .day-header { background-color: #f3f4f6; font-weight: bold; }
+            .class-col { width: 40px; font-weight: bold; background-color: #f9fafb; }
+        </style>`;
+
+        days.forEach((day, dIdx) => {
+            html += `<div class="page-break mb-8">
+                <h2 class="text-lg font-bold mb-2">${day} - School Master Schedule</h2>
+                <table class="master-school-table">
+                    <thead>
+                        <tr class="day-header">
+                            <th class="class-col">CLASS</th>
+                            ${[1,2,3,4,5,6,7,8].map(p => `<th>P${p}</th>`).join('')}
+                        </tr>
+                    </thead>
+                    <tbody>`;
+            
+            grades.forEach(g => {
+                sections.forEach(s => {
+                    let hasDataForClass = false;
+                    for(let key in schedule) if(key.startsWith(`${g}-${s}-`)) { hasDataForClass = true; break; }
+                    if(!hasDataForClass) return;
+
+                    html += `<tr><td class="class-col">${g}${s}</td>`;
+                    for(let p=1; p<=8; p++) {
+                        const key = `${g}-${s}-${p}-${dIdx}`;
+                        let ent = schedule[key] || [];
+                        if(!Array.isArray(ent)) ent = [ent];
+                        let cellContent = ent.filter(e => e.s).map(e => `<div>${e.s}</div>`).join('');
+                        html += `<td>${cellContent || '-'}</td>`;
+                    }
+                    html += `</tr>`;
+                });
+            });
+            html += `</tbody></table></div>`;
+        });
+        return html;
+    }
+
+    function formatSchoolMasterTableA3() {
+        const days = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday"];
+        const grades = [6,7,8,9,10,11,12,13];
+        const sections = ['A','B','C','D'];
+        
+        const fontSize = parseInt(document.getElementById('printFontSize')?.value || 10);
+        const baseFontSize = fontSize;
+        const smallFontSize = Math.max(fontSize - 2, 5);
+        const headerFontSize = Math.max(fontSize - 1, 6);
+        
+        // A3 Landscape styling for unified table
+        let html = `<style>
+            @page { size: A3 landscape; margin: 8mm; }
+            @media print {
+                body { font-size: ${baseFontSize}pt; }
+                .school-unified-table { width: 100%; }
+            }
+            .school-unified-table { 
+                font-size: ${smallFontSize}px; 
+                width: 100%; 
+                border-collapse: collapse;
+                table-layout: fixed;
+            }
+            .school-unified-table th { 
+                background-color: #f97316; 
+                color: white;
+                border: 1px solid black; 
+                padding: 3px 2px;
+                font-size: ${headerFontSize}px;
+                text-align: center;
+                font-weight: bold;
+            }
+            .school-unified-table td { 
+                border: 1px solid black; 
+                padding: 2px 1px;
+                text-align: center;
+                vertical-align: middle;
+                font-size: ${smallFontSize}px;
+                line-height: 1.2;
+            }
+            .school-class-name-col { 
+                font-weight: bold; 
+                background-color: #fff7ed; 
+                font-size: ${headerFontSize}px;
+                text-align: center;
+                width: 60px;
+            }
+            .school-day-group-header {
+                background-color: #ea580c !important;
+                font-size: ${baseFontSize}px;
+            }
+            .school-period-header {
+                background-color: #f97316 !important;
+                font-size: ${smallFontSize}px;
+            }
+        </style>`;
+
+        html += `<table class="school-unified-table">
+            <thead>
+                <tr>
+                    <th rowspan="2" class="school-class-name-col">CLASS</th>`;
+        
+        // Day headers (colspan 8 for each day)
+        days.forEach(day => {
+            html += `<th colspan="8" class="school-day-group-header">${day}</th>`;
+        });
+        
+        html += `</tr><tr>`;
+        
+        // Period headers for each day
+        days.forEach(() => {
+            for(let p=1; p<=8; p++) {
+                html += `<th class="school-period-header">P${p}</th>`;
+            }
+        });
+        
+        html += `</tr></thead><tbody>`;
+        
+        // Class rows
+        grades.forEach(g => {
+            sections.forEach(s => {
+                let hasDataForClass = false;
+                for(let key in schedule) {
+                    if(key.startsWith(`${g}-${s}-`)) { 
+                        hasDataForClass = true; 
+                        break; 
+                    }
+                }
+                if(!hasDataForClass) return;
+
+                html += `<tr><td class="school-class-name-col">${g}${s}</td>`;
+                
+                // For each day, show all 8 periods
+                days.forEach((day, dIdx) => {
+                    for(let p=1; p<=8; p++) {
+                        const key = `${g}-${s}-${p}-${dIdx}`;
+                        let ent = schedule[key] || [];
+                        if(!Array.isArray(ent)) ent = [ent];
+                        
+                        // Show subject and teacher (like Print Master School)
+                        let cellContent = ent.filter(e => e.s).map(e => `<b>${e.s}</b><br><small>${e.t || ''}</small>`).join('<hr style="margin:1px 0;">');
+                        
+                        html += `<td>${cellContent || '-'}</td>`;
+                    }
+                });
+                
+                html += `</tr>`;
+            });
+        });
+        
+        html += `</tbody></table>`;
+        
+        // Add class summary at the bottom
+        let activeClasses = new Set();
+        for(let key in schedule) {
+            let parts = key.split('-');
+            let hasData = false;
+            let entries = Array.isArray(schedule[key]) ? schedule[key] : [schedule[key]];
+            entries.forEach(ent => {
+                if(ent.s) hasData = true;
+            });
+            if(hasData) {
+                activeClasses.add(`${parts[0]}-${parts[1]}`);
+            }
+        }
+        
+        html += `<div style="margin-top: 10px; padding: 6px; border: 2px solid #f97316; border-radius: 4px;">
+            <h3 style="font-size: ${baseFontSize}px; font-weight: bold; text-align: center; margin-bottom: 4px; color: #f97316;">Active Classes Summary</h3>
+            <div style="display: grid; grid-template-columns: repeat(8, 1fr); gap: 3px; font-size: ${smallFontSize}px; text-align: center;">`;
+        
+        Array.from(activeClasses).sort().forEach(cls => {
+            html += `<div style="padding: 2px; border: 1px solid #fed7aa; background-color: #ffedd5; border-radius: 2px;">
+                <span style="font-weight: bold; color: #f97316;">Grade ${cls}</span>
+            </div>`;
+        });
+        
+        html += `</div>
+            <div style="text-align: center; margin-top: 4px; font-size: ${headerFontSize}px; color: #f97316;">
+                <strong>Total Active Classes: ${activeClasses.size}</strong>
+            </div>
+        </div>`;
+        
+        return html;
+    }
+
+    function closePreview() { document.getElementById('previewOverlay').classList.add('hidden'); }
+
+    function updateFontSizeDisplay(value) {
+        document.getElementById('fontSizeDisplay').innerText = value + 'pt';
+    }
+
+    function resetFontSize() {
+        document.getElementById('printFontSize').value = 10;
+        document.getElementById('fontSizeDisplay').innerText = '10pt';
+    }
+
+    function printTeacherWorkload() {
+        // Calculate teacher workload and class assignments
+        let teacherData = {};
+        
+        db.teachers.forEach(t => {
+            teacherData[t.name] = {
+                name: t.name,
+                qualification: t.qualification || "",
+                periods: 0,
+                classes: new Set(),
+                subjects: t.subs || []
+            };
+        });
+
+        // Count periods and collect assigned classes
+        let teacherBusySlots = {};
+        db.teachers.forEach(t => teacherBusySlots[t.name] = new Set());
+
+        const findTeacherKey = (name) => {
+            const normalize = (n) => n.trim().toLowerCase().replace(/\./g, '').replace(/\s+/g, ' ');
+            const target = normalize(name);
+            return Object.keys(teacherData).find(k => normalize(k) === target) || name;
+        };
+
+        for (let key in schedule) {
+            let parts = key.split('-'); // [grade, sec, period, day]
+            let slotKey = `${parts[2]}-${parts[3]}`;
+            let classKey = `${parts[0]}-${parts[1]}`;
+
+            let entries = Array.isArray(schedule[key]) ? schedule[key] : [schedule[key]];
+            entries.forEach(ent => {
+                if (ent.t && teacherData[ent.t]) {
+                    const tKey = findTeacherKey(ent.t);
+                    if (teacherBusySlots[tKey]) {
+                        teacherBusySlots[tKey].add(slotKey);
+                        teacherData[tKey].classes.add(classKey);
+                    }
+                }
+            });
+        }
+
+        // Finalize period counts
+        db.teachers.forEach(t => {
+            teacherData[t.name].periods = teacherBusySlots[t.name].size;
+        });
+
+        // Generate print content
+        const header = `<div class="text-center mb-6">
+            <h1 class="text-2xl font-bold uppercase">${db.school.name}</h1>
+            <p class="text-xs">${db.school.address} | ${db.school.contact}</p>
+            <h2 class="text-lg font-bold mt-2">Teacher Workload Report - 2026</h2>
+        </div>`;
+
+        let tableHtml = `
+            <style>
+                @media print {
+                    .workload-table { font-size: 11pt; }
+                }
+                .workload-table { 
+                    width: 100%; 
+                    border-collapse: collapse; 
+                    margin-top: 20px;
+                }
+                .workload-table th {
+                    border: 2px solid black;
+                    padding: 10px;
+                    text-align: center;
+                    background-color: #f3f4f6;
+                    font-weight: bold;
+                }
+                .workload-table td {
+                    border: 1px solid black;
+                    padding: 10px;
+                    vertical-align: top;
+                }
+                .workload-table tr:nth-child(even) {
+                    background-color: #f9fafb;
+                }
+            </style>
+            <table class="workload-table">
+                <thead>
+                    <tr>
+                        <th style="width: 25%;">Teacher Name</th>
+                        <th style="width: 15%;">Educational Qualification</th>
+                        <th style="width: 10%;">Number of Periods</th>
+                        <th style="width: 30%;">Assign Classes</th>
+                        <th style="width: 20%;">Other Activities</th>
+                    </tr>
+                </thead>
+                <tbody>`;
+
+        // Sort teachers alphabetically
+        const sortedTeachers = db.teachers.sort((a, b) => a.name.localeCompare(b.name));
+
+        sortedTeachers.forEach(t => {
+            const data = teacherData[t.name];
+            const classes = Array.from(data.classes).sort().join(', ') || '-';
+            const activities = t.activities || '';
+            
+            tableHtml += `<tr>
+                <td>${data.name}</td>
+                <td style="text-align: center;">${data.qualification || '-'}</td>
+                <td style="text-align: center; font-weight: bold;">${data.periods}</td>
+                <td>${classes}</td>
+                <td>${activities}</td>
+            </tr>`;
+        });
+
+        tableHtml += `</tbody></table>`;
+
+        const content = header + tableHtml;
+        
+        document.getElementById('previewArea').innerHTML = content;
+        document.getElementById('printOutput').innerHTML = content;
+        document.getElementById('previewOverlay').classList.remove('hidden');
+    }
+
+    // Init
+    renderDB();
+</script>
+</body>
+</html>
